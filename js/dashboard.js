@@ -22,9 +22,9 @@ var DMRules = {
         startDate: "2026-11-05",
         astecSeller: 74,
         astecUsers: [13, 44], // Contas ASTEC e HANA, verificadas em TSIUSU
-        astecOriginTops: [2010, 2018, 3108],
-        serviceInvoiceTops: [2019, 3201],
-        serviceForecastTops: [2010, 2018, 3108, 2047]
+        astecOriginTops: [2010, 2018, 3103, 3106, 3108],
+        serviceInvoiceTops: [2011, 2019, 3201],
+        serviceForecastTops: [2010, 2018, 3103, 3106, 3108]
     }
 };
 
@@ -49,7 +49,18 @@ var DM_RULES_SQL = {
  * vinculada a pedido/liberacao/OS gerada por usuario ASTEC/Hana.
  * Valor considerado e sempre o da NF final (nao soma etapas TGFVAR).
  * Devolucoes rastreaveis pela mesma origem tambem sao consideradas.
+ * O simples CODVEND=74 sem usuario/origem ASTEC nao classifica o documento.
+ * TOPs de origem 3103/3106 e NFs TOP2011: compatibilidade com XML faturamento 474.
  */
+function dmAstecOriginCondition(alias) {
+    return "EXISTS (" +
+        "SELECT 1 FROM TGFVAR V JOIN TGFCAB OS ON OS.NUNOTA = V.NUNOTAORIG " +
+        "WHERE OS.CODTIPOPER IN (" + DM_RULES_SQL.astecOriginTops + ") " +
+        "AND OS.CODUSUINC IN (" + DM_RULES_SQL.astecUsers + ") " +
+        "START WITH V.NUNOTA = " + alias + ".NUNOTA " +
+        "CONNECT BY NOCYCLE PRIOR V.NUNOTAORIG = V.NUNOTA" +
+        ")";
+}
 function dmAstecFinancialCondition(alias) {
     return "(" +
         alias + ".DTNEG >= " + DM_RULES_SQL.attributionDate +
@@ -58,21 +69,15 @@ function dmAstecFinancialCondition(alias) {
         ") OR (" +
             alias + ".TIPMOV = 'D' AND " + alias + ".CODTIPOPER IN (" + DM_RULES_SQL.returnTops + ")" +
         ")) AND (" +
-            alias + ".CODVEND = " + DMRules.attribution.astecSeller +
-            " OR (" + alias + ".TIPMOV = 'V' AND " + alias + ".CODUSUINC IN (" + DM_RULES_SQL.astecUsers + "))" +
-            " OR EXISTS (" +
-                "SELECT 1 FROM TGFVAR V JOIN TGFCAB OS ON OS.NUNOTA = V.NUNOTAORIG " +
-                "WHERE OS.CODTIPOPER IN (" + DM_RULES_SQL.astecOriginTops + ") " +
-                "AND OS.CODUSUINC IN (" + DM_RULES_SQL.astecUsers + ") " +
-                "START WITH V.NUNOTA = " + alias + ".NUNOTA " +
-                "CONNECT BY NOCYCLE PRIOR V.NUNOTAORIG = V.NUNOTA" +
-            ")" +
+            "(" + alias + ".TIPMOV = 'V' AND " + alias + ".CODUSUINC IN (" + DM_RULES_SQL.astecUsers + "))" +
+            " OR " + dmAstecOriginCondition(alias) +
         "))";
 }
 function dmAstecForecastCondition(alias) {
     return "(" + alias + ".AD_PREVENT >= " + DM_RULES_SQL.attributionDate +
         " AND " + alias + ".CODTIPOPER IN (" + DM_RULES_SQL.serviceForecastTops + ")" +
-        " AND " + alias + ".CODUSUINC IN (" + DM_RULES_SQL.astecUsers + "))";
+        " AND (" + alias + ".CODUSUINC IN (" + DM_RULES_SQL.astecUsers + ")" +
+            " OR " + dmAstecOriginCondition(alias) + "))";
 }
 
 window.DMRules = DMRules;
@@ -4509,8 +4514,7 @@ FAT_BASE AS (
       AND CAB.NUNOTA NOT IN (${DM_RULES_SQL.excludedInvoices})
       AND (CAB.CODVEND NOT IN (1,27,74)
            OR CAB.DTNEG >= ${DM_RULES_SQL.attributionDate})
-      AND (CAB.CODVEND <> 74 OR CAB.TIPMOV = 'D'
-           OR CAB.CODTIPOPER IN (${DM_RULES_SQL.serviceInvoiceTops}))
+      AND (CAB.CODVEND <> 74 OR ${dmAstecFinancialCondition("CAB")})
 ),
 PREV_BASE AS (
     SELECT CAB.NUNOTA, CAB.VLRNOTA,
@@ -4528,8 +4532,7 @@ PREV_BASE AS (
       AND (CAB.CODVEND NOT IN (1,27)
            OR CAB.CODTIPOPER NOT IN (${DM_RULES_SQL.serviceForecastTops})
            OR ${dmAstecForecastCondition("CAB")})
-      AND (CAB.CODVEND <> 74
-           OR CAB.CODTIPOPER IN (${DM_RULES_SQL.serviceForecastTops}))
+      AND (CAB.CODVEND <> 74 OR ${dmAstecForecastCondition("CAB")})
 ),
 VENDAS AS (
     SELECT
