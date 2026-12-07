@@ -16,7 +16,7 @@ var DMRules = {
         3200, 3201, 3202, 5119, 6102, 6103, 6109, 6110, 6502, 7102
     ],
     returnTops: [2200, 2201, 2069, 2070],
-    excludedInvoices: [66178, 70700, 73193, 77224, 85850],
+    excludedInvoices: [66178, 70700, 73193, 77224, 85850, 154217],
     commercialPeriodStartDay: 5,
     attribution: {
         startDate: "2026-11-05",
