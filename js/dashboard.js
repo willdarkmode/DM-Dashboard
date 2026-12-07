@@ -4576,8 +4576,8 @@ BASE_META AS (
             WHEN 6  THEN 450000
             WHEN 67 THEN 250000
             WHEN 29 THEN 300000
-            WHEN 27 THEN 400000
-            WHEN 74 THEN 150000 /* ASTEC: meta inicial provisoria */
+            WHEN 27 THEN 150000
+            WHEN 74 THEN 400000
             WHEN 1  THEN 150000 /* Corporativo: complemento da meta comercial */
             WHEN 44 THEN 150000
             WHEN 59 THEN 200000
