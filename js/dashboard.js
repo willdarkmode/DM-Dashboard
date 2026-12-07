@@ -1,5 +1,5 @@
 /*
- * DM Dashboard — V2.29.2
+ * DM Dashboard — V2.29.3
  *
  * Arquitetura consolidada:
  * - um único JavaScript de aplicação
@@ -9,7 +9,7 @@
  * Regra financeira validada no DBExplorer em 15/09/2026.
  */
 var DMRules = {
-    version: "2.29.2",
+    version: "2.29.3",
     companies: [1, 2, 3],
     saleTops: [
         8, 2011, 2019, 2022, 2029, 2059, 2073,
@@ -24,7 +24,8 @@ var DMRules = {
         astecUsers: [13, 44], // Contas ASTEC e HANA, verificadas em TSIUSU
         astecOriginTops: [2010, 2018, 3103, 3106, 3108],
         serviceInvoiceTops: [2011, 2019, 3201],
-        serviceForecastTops: [2010, 2018, 3103, 3106, 3108]
+        serviceForecastTops: [2010, 2018, 3103, 3106, 3108],
+        astecProposalTop: 2047 // Ordem de Servico Proposta (CODVEND 74 pode ter CODUSUINC 0)
     }
 };
 
@@ -40,7 +41,8 @@ var DM_RULES_SQL = {
     astecUsers: DMRules.attribution.astecUsers.join(","),
     astecOriginTops: DMRules.attribution.astecOriginTops.join(","),
     serviceInvoiceTops: DMRules.attribution.serviceInvoiceTops.join(","),
-    serviceForecastTops: DMRules.attribution.serviceForecastTops.join(",")
+    serviceForecastTops: DMRules.attribution.serviceForecastTops.join(","),
+    astecProposalTop: DMRules.attribution.astecProposalTop
 };
 
 
@@ -74,10 +76,17 @@ function dmAstecFinancialCondition(alias) {
         "))";
 }
 function dmAstecForecastCondition(alias) {
+    // TOP 2047: propostas ASTEC por CODVEND=74, inclusive inseridas pelo usuario 0.
+    // Demais OS continuam exigindo autoria ASTEC/HANA ou vinculo TGFVAR.
+    // PENDENTE='S' e periodo AD_PREVENT sao exigidos por PREV_BASE.
     return "(" + alias + ".AD_PREVENT >= " + DM_RULES_SQL.attributionDate +
-        " AND " + alias + ".CODTIPOPER IN (" + DM_RULES_SQL.serviceForecastTops + ")" +
-        " AND (" + alias + ".CODUSUINC IN (" + DM_RULES_SQL.astecUsers + ")" +
-            " OR " + dmAstecOriginCondition(alias) + "))";
+        " AND (" +
+            "(" + alias + ".TIPMOV = 'P' AND " + alias + ".CODTIPOPER = " + DM_RULES_SQL.astecProposalTop +
+                " AND " + alias + ".CODVEND = " + DMRules.attribution.astecSeller + ")" +
+            " OR (" + alias + ".CODTIPOPER IN (" + DM_RULES_SQL.serviceForecastTops + ")" +
+                " AND (" + alias + ".CODUSUINC IN (" + DM_RULES_SQL.astecUsers + ")" +
+                    " OR " + dmAstecOriginCondition(alias) + "))" +
+        "))";
 }
 
 window.DMRules = DMRules;
@@ -103,7 +112,7 @@ console.info(
 );
 
 /*
- * DM Dashboard — V2.29.2 (consolidado)
+ * DM Dashboard — V2.29.3 (consolidado)
  * Ordem preservada da versão funcional:
  *   1) módulos e navegação (dashboard.js)
  *   2) motor da Visão Geral (antigo tv.js)
