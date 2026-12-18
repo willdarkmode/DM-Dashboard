@@ -1,5 +1,5 @@
 /*
- * DM Dashboard — V2.29.3
+ * DM Dashboard — V2.29.4
  *
  * Arquitetura consolidada:
  * - um único JavaScript de aplicação
@@ -9,7 +9,7 @@
  * Regra financeira validada no DBExplorer em 15/09/2026.
  */
 var DMRules = {
-    version: "2.29.3",
+    version: "2.29.4",
     companies: [1, 2, 3],
     saleTops: [
         8, 2011, 2019, 2022, 2029, 2059, 2073,
@@ -23,7 +23,7 @@ var DMRules = {
         astecSeller: 74,
         astecUsers: [13, 44], // Contas ASTEC e HANA, verificadas em TSIUSU
         astecOriginTops: [2010, 2018, 3103, 3106, 3108],
-        serviceInvoiceTops: [2011, 2019, 3201],
+        serviceInvoiceTops: [2011, 2019, 2029, 3201],
         serviceForecastTops: [2010, 2018, 3103, 3106, 3108],
         astecProposalTop: 2047 // Ordem de Servico Proposta (CODVEND 74 pode ter CODUSUINC 0)
     }
@@ -53,6 +53,7 @@ var DM_RULES_SQL = {
  * Devolucoes rastreaveis pela mesma origem tambem sao consideradas.
  * O simples CODVEND=74 sem usuario/origem ASTEC nao classifica o documento.
  * TOPs de origem 3103/3106 e NFs TOP2011: compatibilidade com XML faturamento 474.
+ * TOP2029 so e atribuida a ASTEC quando possui OS de origem rastreavel via TGFVAR.
  */
 function dmAstecOriginCondition(alias) {
     return "EXISTS (" +
@@ -71,7 +72,8 @@ function dmAstecFinancialCondition(alias) {
         ") OR (" +
             alias + ".TIPMOV = 'D' AND " + alias + ".CODTIPOPER IN (" + DM_RULES_SQL.returnTops + ")" +
         ")) AND (" +
-            "(" + alias + ".TIPMOV = 'V' AND " + alias + ".CODUSUINC IN (" + DM_RULES_SQL.astecUsers + "))" +
+            "(" + alias + ".TIPMOV = 'V' AND " + alias + ".CODTIPOPER <> 2029" +
+                " AND " + alias + ".CODUSUINC IN (" + DM_RULES_SQL.astecUsers + "))" +
             " OR " + dmAstecOriginCondition(alias) +
         "))";
 }
@@ -112,7 +114,7 @@ console.info(
 );
 
 /*
- * DM Dashboard — V2.29.3 (consolidado)
+ * DM Dashboard — V2.29.4 (consolidado)
  * Ordem preservada da versão funcional:
  *   1) módulos e navegação (dashboard.js)
  *   2) motor da Visão Geral (antigo tv.js)
